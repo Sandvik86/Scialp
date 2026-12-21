@@ -183,7 +183,7 @@ def merge(path, stato_path=None):
     payload["gite"] = gite
     payload["aggiornato"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if stato_path:
-        payload["fonti"] = json.load(open(stato_path))
+        payload["fonti"] = {**(payload.get("fonti") or {}), **json.load(open(stato_path))}  # aggiorna solo le fonti indicate
     save(payload)
     print("Nuove:", dict(added) or 0, "| Totale:", len(gite), "| Tolte perché vecchie:", len(have) - len(gite))
 
