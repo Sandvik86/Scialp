@@ -174,6 +174,16 @@ document.addEventListener("visibilitychange",async()=>{
   if(document.visibilityState!=="visible"||!DATA)return;
   if(await refresh()&&$("results").style.display==="block")$("f").requestSubmit();
 });
+// Conta un accesso per apertura (contatore anonimo: solo un numero per giorno e per anno, nessun dato personale).
+// I dispositivi dell'amministratore (segnati dalla pagina admin) non vengono contati.
+const CNT="https://abacus.jasoncameron.dev/hit/sandvik86-scialp/";
+let counted=false;
+function countVisit(){
+  if(counted)return;counted=true;
+  try{if(localStorage.getItem("scialp-admin")==="1")return}catch(e){}
+  const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome"}).format(new Date());
+  for(const k of["d-"+d.replace(/-/g,""),"y-"+d.slice(0,4)])fetch(CNT+k,{cache:"no-store",keepalive:true}).catch(()=>{});
+}
 async function unlock(pw,remember){
   $("err").textContent="";$("unlock").disabled=true;$("unlock").textContent="Verifica…";
   try{
@@ -181,6 +191,7 @@ async function unlock(pw,remember){
     try{DATA=await decrypt(env,pw)}catch(e){throw new Error("Password errata.")}
     PW=pw;if(remember)store.set(KEY,pw);else store.del(KEY);
     if(DATA.aggiornato)setUpd(DATA.aggiornato);
+    countVisit();
     show("f");
   }catch(e){store.del(KEY);$("err").textContent=e.message||"Errore di caricamento.";show("l")}
   finally{$("unlock").disabled=false;$("unlock").textContent="Entra"}
