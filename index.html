@@ -79,6 +79,7 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
   <form id="f">
     <fieldset><legend>Data</legend><div class="opts" id="o-date"></div></fieldset>
     <fieldset><legend>Zona</legend><div class="opts" id="o-zone"></div></fieldset>
+    <fieldset><legend>Sci ripido</legend><div class="opts" id="o-rip"></div></fieldset>
     <button class="big" type="submit">Cerca</button>
   </form>
   <p class="note">Fonti: Camptocamp, Gulliver, Gipfelbuch e Skitour. Le gite vengono raccolte automaticamente più volte al giorno.</p>
@@ -103,6 +104,7 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
 .country small{font:500 14px Inter,sans-serif;color:var(--mute)}
 .trip{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;color:#fff;margin-right:6px;background:#556}
+.tag.rip{background:light-dark(#111,#e8eef4);color:light-dark(#fff,#111)}
 .s-Camptocamp{background:#e8462a}.s-Gulliver{background:#1f7a4d}.s-Gipfelbuch{background:#b3122e}.s-Skitour{background:#2b5fa8}
 .dt{font-size:13px;color:var(--mute)}
 .trip .t{display:block;color:var(--ink);font-weight:600;font-size:17px;margin:6px 0 4px;text-decoration:none}
@@ -120,6 +122,7 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
 <script>
 {
 const DATES=[["0","Oggi"],["1","Ultimi 2 giorni"],["2","3 giorni"],["3","4 giorni"],["6","Settimana"]];
+const RIP=[["no","No"],["si","Sì"]];
 const ZONES=[["IT","Italia"],["FR","Francia"],["CH","Svizzera"],["ALL","IT+FR+CH"]];
 const COUNTRY={IT:"Italia",FR:"Francia",CH:"Svizzera"};
 const SRC=["Camptocamp","Gulliver","Gipfelbuch","Skitour"];
@@ -128,8 +131,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const opts=(el,name,arr,def)=>$(el).innerHTML=arr.map(([v,l])=>`<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}"${v===def?" checked":""}><span>${esc(l)}</span></label>`).join("");
-opts("o-date","date",DATES,"0");opts("o-zone","zone",ZONES,"ALL");
-try{const s=JSON.parse(store.get("rs-filtri")||"{}");for(const k of["date","zone"])if(s[k]){const e=$(k+"-"+s[k]);if(e)e.checked=true}}catch(e){}
+opts("o-date","date",DATES,"0");opts("o-zone","zone",ZONES,"ALL");opts("o-rip","rip",RIP,"no");
+try{const s=JSON.parse(store.get("rs-filtri")||"{}");for(const k of["date","zone","rip"])if(s[k]){const e=$(k+"-"+s[k]);if(e)e.checked=true}}catch(e){}
 
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const fmt=s=>{const[y,m,d]=String(s).split("-");return`${d}/${m}/${y}`};
@@ -200,15 +203,15 @@ $("lf").addEventListener("submit",e=>{e.preventDefault();unlock($("pw").value,$(
 
 $("f").addEventListener("submit",async e=>{
   e.preventDefault();
-  const fd=new FormData($("f")),days=+fd.get("date"),zone=fd.get("zone");
-  store.set("rs-filtri",JSON.stringify({date:String(days),zone}));
+  const fd=new FormData($("f")),days=+fd.get("date"),zone=fd.get("zone"),rip=fd.get("rip")==="si";
+  store.set("rs-filtri",JSON.stringify({date:String(days),zone,rip:rip?"si":"no"}));
   const btn=$("f").querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Carico…";
   try{await refresh()}finally{btn.disabled=false;btn.textContent="Cerca"}
   const now=new Date(),st=new Date(now);st.setDate(now.getDate()-days);
   const from=ymd(st),to=ymd(now);
   const want=zone==="ALL"?["IT","FR","CH"]:[zone];
   const g={IT:[],FR:[],CH:[]};
-  for(const r of DATA.gite||[]){const d=String(r.data||"");if(want.includes(r.paese)&&d>=from&&d<=to)g[r.paese].push(r)}
+  for(const r of DATA.gite||[]){const d=String(r.data||"");if(want.includes(r.paese)&&d>=from&&d<=to&&(rip||!r.ripido))g[r.paese].push(r)}
   const n=want.reduce((s,k)=>s+g[k].length,0);
   $("sum").textContent=`${n} relazioni · ${days?`dal ${fmt(from)} al ${fmt(to)}`:`oggi ${fmt(to)}`}`;
   $("list").innerHTML=want.map(k=>{
@@ -216,7 +219,7 @@ $("f").addEventListener("submit",async e=>{
     return `<h2 class="country">${COUNTRY[k]} <small>${L.length}</small></h2>`+(L.length?L.map(r=>{
       const u=linkOf(r),src=SRC.includes(r.fonte)?r.fonte:"";
       const dl=num(r.dislivello),q=num(r.quota);
-      return `<article class="trip"><span class="tag s-${src}">${esc(r.fonte)}</span><span class="dt">${esc(fmt(r.data))}${r.autore?" · "+esc(r.autore):""}</span>
+      return `<article class="trip"><span class="tag s-${src}">${esc(r.fonte)}</span>${r.ripido?'<span class="tag rip">Sci ripido</span>':""}<span class="dt">${esc(fmt(r.data))}${r.autore?" · "+esc(r.autore):""}</span>
 ${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(r.titolo)}</a>`:`<span class="t">${esc(r.titolo)}</span>`}
 ${r.zona?`<div class="area">${esc(r.zona)}</div>`:""}
 <div class="facts">${dl!=null?`<span>Dislivello <b>${dl} m</b></span>`:""}${q!=null?`<span>Quota max <b>${q} m</b></span>`:""}${r.condizioni?`<span>Condizioni <b>${esc(r.condizioni)}</b></span>`:""}</div></article>`}).join(""):`<div class="msg">Nessuna relazione in questo periodo.</div>`);

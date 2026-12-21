@@ -158,6 +158,8 @@ def clean(g):
         else:
             v = str(v)
         out[k] = v
+    if g.get("ripido") in (True, 1, "1", "true", "si", "sì"):
+        out["ripido"] = True  # gita di sci ripido (Gulliver, sezione sci-ripido)
     if out.get("fonte") not in FONTI or out.get("paese") not in PAESI:
         return None
     if not str(out.get("url", "")).startswith("https://") or len(out.get("data", "")) != 10 or not out.get("titolo"):
