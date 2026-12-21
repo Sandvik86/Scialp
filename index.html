@@ -138,12 +138,12 @@ const safeUrl=u=>/^https:\/\//.test(String(u||""))?String(u):null;
 // Gulliver: la pagina dell'itinerario si apre sulla scheda "Gite", con le relazioni più recenti in cima
 const linkOf=r=>{const u=safeUrl(r.url);if(u&&r.fonte==="Gulliver"&&/\/itinerari\/[^/]+\/?$/.test(u))return u.replace(/\/?$/,"/")+"#reviews";return u};
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-let DATA=null;
+let DATA=null,PW=null;
 
 function show(v){for(const [id,on] of [["lock",v==="l"],["filters",v==="f"],["results",v==="r"]])$(id).style.display=on?"block":"none";$("back").style.display=v==="r"?"inline-block":"none";scrollTo(0,0)}
 $("back").onclick=()=>show("f");
 $("infoBtn").onclick=()=>{const i=$("info"),o=i.hidden;i.hidden=!o;$("infoBtn").setAttribute("aria-expanded",String(o))};
-$("logout").onclick=()=>{store.del(KEY);DATA=null;$("pw").value="";$("upd").textContent="";show("l");$("pw").focus()};
+$("logout").onclick=()=>{store.del(KEY);DATA=null;PW=null;$("pw").value="";$("upd").textContent="";show("l");$("pw").focus()};
 
 const REMOTE="https://sandvik86.github.io/Scialp/gite.enc.json";
 async function fetchEnc(){
@@ -161,12 +161,25 @@ async function decrypt(env,pw){
 }
 function setUpd(iso){const t=new Date(iso);if(isNaN(t))return;const s="Ultimo aggiornamento: "+t.toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});$("upd").textContent=s;$("infoLast").textContent=s+". Ogni aggiornamento richiede qualche minuto. Orari italiani."}
 
+// Riscarica l'archivio dal server; decifra di nuovo solo se è cambiato.
+async function refresh(){
+  const pw=PW||store.get(KEY);if(!pw||!DATA)return false;
+  try{const env=await fetchEnc();
+    if(env.aggiornato!==DATA.aggiornato||!env.aggiornato){DATA=await decrypt(env,pw);if(DATA.aggiornato)setUpd(DATA.aggiornato);return true}
+  }catch(e){}
+  return false;
+}
+// Quando si torna sull'app (da un'altra app o scheda), riallinea i dati e, se si sta guardando un elenco, lo ricalcola.
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible"||!DATA)return;
+  if(await refresh()&&$("results").style.display==="block")$("f").requestSubmit();
+});
 async function unlock(pw,remember){
   $("err").textContent="";$("unlock").disabled=true;$("unlock").textContent="Verifica…";
   try{
     const env=await fetchEnc();
     try{DATA=await decrypt(env,pw)}catch(e){throw new Error("Password errata.")}
-    if(remember)store.set(KEY,pw);else store.del(KEY);
+    PW=pw;if(remember)store.set(KEY,pw);else store.del(KEY);
     if(DATA.aggiornato)setUpd(DATA.aggiornato);
     show("f");
   }catch(e){store.del(KEY);$("err").textContent=e.message||"Errore di caricamento.";show("l")}
@@ -178,7 +191,8 @@ $("f").addEventListener("submit",async e=>{
   e.preventDefault();
   const fd=new FormData($("f")),days=+fd.get("date"),zone=fd.get("zone");
   store.set("rs-filtri",JSON.stringify({date:String(days),zone}));
-  try{const env=await fetchEnc();const pw=store.get(KEY);if(pw&&env.aggiornato&&env.aggiornato!==DATA.aggiornato){DATA=await decrypt(env,pw);setUpd(DATA.aggiornato)}}catch(e){}
+  const btn=$("f").querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Carico…";
+  try{await refresh()}finally{btn.disabled=false;btn.textContent="Cerca"}
   const now=new Date(),st=new Date(now);st.setDate(now.getDate()-days);
   const from=ymd(st),to=ymd(now);
   const want=zone==="ALL"?["IT","FR","CH"]:[zone];
