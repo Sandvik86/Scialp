@@ -1,0 +1,5 @@
+# Non pubblicare mai i dati in chiaro
+gite.json
+nuove.json
+stato.json
+__pycache__/
