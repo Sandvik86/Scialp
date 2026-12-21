@@ -127,6 +127,13 @@ const ZONES=[["IT","Italia"],["FR","Francia"],["CH","Svizzera"],["ALL","IT+FR+CH
 const COUNTRY={IT:"Italia",FR:"Francia",CH:"Svizzera"};
 const SRC=["Camptocamp","Gulliver","Gipfelbuch","Skitour"];
 const KEY="scialp-pw";
+// Versione della pagina: se sul sito ne esce una nuova, la pagina si ricarica da sola saltando la copia in memoria.
+const VER="2026-12-21b";
+async function checkVer(){
+  try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=String((await r.json()).v||"");
+    if(v&&v!==VER&&!sessionStorage.getItem("scialp-ver-"+v)){sessionStorage.setItem("scialp-ver-"+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
+}
+checkVer();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkVer()});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
