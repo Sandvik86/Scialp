@@ -24,6 +24,9 @@ Formato di una gita:
   lo script li traduce in italiano.
   Per Skitour, allo stesso modo, "st_skiabilite" (es. Excellente, Bonne, Moyenne, Mauvaise)
   copiato dalla pagina della sortie: lo script lo traduce.
+  Per Gulliver: "gul_stelle" (lista dei voti 1-5 delle relazioni di quel giorno),
+  "gul_autori" (lista degli autori) e "gul_difficolta" (es. MS, BS, BSA): lo script compone
+  "★ 4/5, 5/5 · difficoltà MS" e l'autore.
 
   python3 scripts/aggiorna.py patch CORREZIONI.json
       Aggiorna campi (condizioni, gb_*, dislivello, quota…) di gite già presenti, per id.
@@ -100,6 +103,25 @@ def st_condizioni(g):
     return ST_SKIABILITE.get(v, v) if v and v != "-" else None
 
 
+def gul_condizioni(g, difficolta=None):
+    """Gulliver: gul_stelle (lista di voti 1-5 delle relazioni del giorno) + difficoltà."""
+    stelle = []
+    for s in g.get("gul_stelle") or []:
+        try:
+            s = int(s)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= s <= 5:
+            stelle.append(f"{s}/5")
+    diff = difficolta or g.get("gul_difficolta")
+    parti = []
+    if stelle:
+        parti.append("★ " + ", ".join(stelle))
+    if diff:
+        parti.append(f"difficoltà {diff}")
+    return " · ".join(parti) or None
+
+
 def gb_condizioni(g):
     """Traduce i campi gb_valutazione / gb_neve_alto / gb_neve_basso (tedesco di Gipfelbuch) in italiano."""
     tr = lambda d, v: d.get(str(v).strip().lower(), str(v).strip()) if v and str(v).strip() not in ("-", "") else None
@@ -119,6 +141,10 @@ def clean(g):
         g = dict(g, condizioni=gb_condizioni(g))
     if "st_skiabilite" in g and not g.get("condizioni"):
         g = dict(g, condizioni=st_condizioni(g))
+    if ("gul_stelle" in g or "gul_difficolta" in g) and not g.get("condizioni"):
+        g = dict(g, condizioni=gul_condizioni(g))
+    if g.get("gul_autori") and not g.get("autore"):
+        g = dict(g, autore=", ".join(str(a) for a in g["gul_autori"]))
     out = {"id": str(g["id"])[:120]}
     for k in CAMPI:
         v = g.get(k)
@@ -177,6 +203,14 @@ def patch(path):
             c = st_condizioni(p)
             if c:
                 g["condizioni"] = c
+        if "gul_stelle" in p:
+            vecchia = str(g.get("condizioni") or "")
+            diff = vecchia.split("difficoltà ", 1)[1].strip() if "difficoltà " in vecchia else None
+            c = gul_condizioni(p, diff)
+            if c:
+                g["condizioni"] = c
+        if p.get("gul_autori"):
+            g["autore"] = ", ".join(str(a) for a in p["gul_autori"])
         for k in ("dislivello", "quota"):
             try:
                 if p.get(k) not in (None, ""):
