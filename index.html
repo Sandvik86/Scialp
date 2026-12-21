@@ -135,6 +135,8 @@ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${Str
 const fmt=s=>{const[y,m,d]=String(s).split("-");return`${d}/${m}/${y}`};
 const num=v=>typeof v==="number"&&isFinite(v)?v:null;
 const safeUrl=u=>/^https:\/\//.test(String(u||""))?String(u):null;
+// Gulliver: la pagina dell'itinerario si apre sulla scheda "Gite", con le relazioni più recenti in cima
+const linkOf=r=>{const u=safeUrl(r.url);if(u&&r.fonte==="Gulliver"&&/\/itinerari\/[^/]+\/?$/.test(u))return u.replace(/\/?$/,"/")+"#reviews";return u};
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let DATA=null;
 
@@ -187,7 +189,7 @@ $("f").addEventListener("submit",async e=>{
   $("list").innerHTML=want.map(k=>{
     const L=g[k].sort((a,b)=>String(b.data).localeCompare(String(a.data))||SRC.indexOf(a.fonte)-SRC.indexOf(b.fonte));
     return `<h2 class="country">${COUNTRY[k]} <small>${L.length}</small></h2>`+(L.length?L.map(r=>{
-      const u=safeUrl(r.url),src=SRC.includes(r.fonte)?r.fonte:"";
+      const u=linkOf(r),src=SRC.includes(r.fonte)?r.fonte:"";
       const dl=num(r.dislivello),q=num(r.quota);
       return `<article class="trip"><span class="tag s-${src}">${esc(r.fonte)}</span><span class="dt">${esc(fmt(r.data))}${r.autore?" · "+esc(r.autore):""}</span>
 ${u?`<a class="t" href="${esc(u)}" target="_blank" rel="noopener">${esc(r.titolo)}</a>`:`<span class="t">${esc(r.titolo)}</span>`}
