@@ -22,6 +22,8 @@ Formato di una gita:
   copiati dalla pagina della relazione: "gb_valutazione" (es. ausgezeichnet, gut, machbar,
   schlecht), "gb_neve_alto" e "gb_neve_basso" (es. Pulver, Nass, Hart, Bruchharsch):
   lo script li traduce in italiano.
+  Per Skitour, allo stesso modo, "st_skiabilite" (es. Excellente, Bonne, Moyenne, Mauvaise)
+  copiato dalla pagina della sortie: lo script lo traduce.
 
   python3 scripts/aggiorna.py patch CORREZIONI.json
       Aggiorna campi (condizioni, gb_*, dislivello, quota…) di gite già presenti, per id.
@@ -86,6 +88,18 @@ GB_NEVE = {"pulver": "polvere", "nass": "bagnata", "hart": "dura", "bruchharsch"
            "nassschnee": "bagnata", "neuschnee": "fresca", "piste": "pista"}
 
 
+ST_SKIABILITE = {"excellente": "eccellenti", "très bonne": "eccellenti", "bonne": "buone", "moyenne": "medie",
+                 "correcte": "discrete", "médiocre": "mediocri", "mediocre": "mediocri", "mauvaise": "scarse", "très mauvaise": "pessime", "exécrable": "pessime",
+                 "execrable": "pessime"}
+
+
+def st_condizioni(g):
+    """Traduce st_skiabilite (francese di Skitour) in italiano."""
+    v = str(g.get("st_skiabilite") or "").strip()
+    v = "".join(c for c in v if c.isalpha() or c in " éèêàç'-").strip().lower()
+    return ST_SKIABILITE.get(v, v) if v and v != "-" else None
+
+
 def gb_condizioni(g):
     """Traduce i campi gb_valutazione / gb_neve_alto / gb_neve_basso (tedesco di Gipfelbuch) in italiano."""
     tr = lambda d, v: d.get(str(v).strip().lower(), str(v).strip()) if v and str(v).strip() not in ("-", "") else None
@@ -103,6 +117,8 @@ def clean(g):
         return None
     if any(k in g for k in ("gb_valutazione", "gb_neve_alto", "gb_neve_basso")) and not g.get("condizioni"):
         g = dict(g, condizioni=gb_condizioni(g))
+    if "st_skiabilite" in g and not g.get("condizioni"):
+        g = dict(g, condizioni=st_condizioni(g))
     out = {"id": str(g["id"])[:120]}
     for k in CAMPI:
         v = g.get(k)
@@ -155,6 +171,10 @@ def patch(path):
         g = have[p["id"]]
         if any(k in p for k in ("gb_valutazione", "gb_neve_alto", "gb_neve_basso")):
             c = gb_condizioni(p)
+            if c:
+                g["condizioni"] = c
+        if "st_skiabilite" in p:
+            c = st_condizioni(p)
             if c:
                 g["condizioni"] = c
         for k in ("dislivello", "quota"):
