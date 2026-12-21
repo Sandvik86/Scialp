@@ -18,6 +18,13 @@ Formato di una gita:
    "titolo": str, "url": "https://...", "data": "YYYY-MM-DD", "paese": "IT"|"FR"|"CH",
    "zona": str, "dislivello": int, "quota": int, "condizioni": str, "autore": str}
   (i campi sconosciuti si omettono)
+  Per Gipfelbuch, al posto di "condizioni" si possono passare i valori in tedesco
+  copiati dalla pagina della relazione: "gb_valutazione" (es. ausgezeichnet, gut, machbar,
+  schlecht), "gb_neve_alto" e "gb_neve_basso" (es. Pulver, Nass, Hart, Bruchharsch):
+  lo script li traduce in italiano.
+
+  python3 scripts/aggiorna.py patch CORREZIONI.json
+      Aggiorna campi (condizioni, gb_*, dislivello, quota…) di gite già presenti, per id.
 """
 import base64, json, os, sys
 from collections import Counter
@@ -70,9 +77,32 @@ def save(payload):
         f.write("\n")
 
 
+GB_VALUTAZIONE = {"ausgezeichnet": "eccellenti", "sehr gut": "eccellenti", "gut": "buone", "machbar": "discrete",
+                  "mittel": "medie", "mässig": "medie", "schlecht": "scarse", "sehr schlecht": "pessime"}
+GB_NEVE = {"pulver": "polvere", "nass": "bagnata", "hart": "dura", "bruchharsch": "crosta che cede",
+           "harsch": "crosta", "sulz": "trasformata", "firn": "firn", "pappschnee": "pesante", "faulschnee": "marcia",
+           "pressschnee": "pressata", "windgepresst": "ventata", "triebschnee": "ventata", "eis": "ghiaccio",
+           "vereist": "ghiacciata", "zu wenig": "poca neve", "kein schnee": "senza neve", "aper": "senza neve",
+           "nassschnee": "bagnata", "neuschnee": "fresca", "piste": "pista"}
+
+
+def gb_condizioni(g):
+    """Traduce i campi gb_valutazione / gb_neve_alto / gb_neve_basso (tedesco di Gipfelbuch) in italiano."""
+    tr = lambda d, v: d.get(str(v).strip().lower(), str(v).strip()) if v and str(v).strip() not in ("-", "") else None
+    val, alto, basso = tr(GB_VALUTAZIONE, g.get("gb_valutazione")), tr(GB_NEVE, g.get("gb_neve_alto")), tr(GB_NEVE, g.get("gb_neve_basso"))
+    neve = None
+    if alto and basso:
+        neve = f"neve {alto}" if alto == basso else f"neve {alto} in alto, {basso} in basso"
+    elif alto or basso:
+        neve = f"neve {alto or basso}"
+    return " · ".join(x for x in (val, neve) if x) or None
+
+
 def clean(g):
     if not isinstance(g, dict) or not g.get("id"):
         return None
+    if any(k in g for k in ("gb_valutazione", "gb_neve_alto", "gb_neve_basso")) and not g.get("condizioni"):
+        g = dict(g, condizioni=gb_condizioni(g))
     out = {"id": str(g["id"])[:120]}
     for k in CAMPI:
         v = g.get(k)
@@ -114,6 +144,33 @@ def merge(path, stato_path=None):
     print("Nuove:", dict(added) or 0, "| Totale:", len(gite), "| Tolte perché vecchie:", len(have) - len(gite))
 
 
+def patch(path):
+    """Aggiorna i campi di gite già presenti (stesso id). Accetta anche i campi gb_*."""
+    payload = load()
+    have = {g["id"]: g for g in payload.get("gite", [])}
+    n = 0
+    for p in json.load(open(path)):
+        if not isinstance(p, dict) or p.get("id") not in have:
+            continue
+        g = have[p["id"]]
+        if any(k in p for k in ("gb_valutazione", "gb_neve_alto", "gb_neve_basso")):
+            c = gb_condizioni(p)
+            if c:
+                g["condizioni"] = c
+        for k in ("dislivello", "quota"):
+            try:
+                if p.get(k) not in (None, ""):
+                    g[k] = int(p[k])
+            except (TypeError, ValueError):
+                pass
+        for k in ("condizioni", "zona", "autore", "titolo"):
+            if p.get(k):
+                g[k] = str(p[k])
+        n += 1
+    save(payload)
+    print("Gite aggiornate:", n)
+
+
 def info():
     p = load()
     print("Aggiornato:", p.get("aggiornato"), "| Fonti:", p.get("fonti"))
@@ -125,6 +182,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["merge"] and len(a) >= 2:
         merge(a[1], a[a.index("--stato") + 1] if "--stato" in a else None)
+    elif a[:1] == ["patch"] and len(a) >= 2:
+        patch(a[1])
     elif a[:1] == ["info"]:
         info()
     elif a[:1] == ["ids"]:
