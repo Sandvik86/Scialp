@@ -54,7 +54,8 @@ def nel_periodo(d):
 
 # ---------------------------------------------------------------- Camptocamp
 PAESI_C2C = {"italia": "IT", "italy": "IT", "italie": "IT", "francia": "FR", "france": "FR",
-             "svizzera": "CH", "suisse": "CH", "switzerland": "CH", "schweiz": "CH"}
+             "svizzera": "CH", "suisse": "CH", "switzerland": "CH", "schweiz": "CH",
+             "austria": "AT", "autriche": "AT", "österreich": "AT", "oesterreich": "AT"}
 
 
 def c2c_titolo(doc):
@@ -114,7 +115,7 @@ def gipfelbuch(ids):
             continue
         d = date(int(dm.group(3)), int(dm.group(2)), int(dm.group(1)))
         reg = testo(rm.group(1))
-        pm = re.match(r"(CH|I|F)\s*-\s*(.+)", reg)
+        pm = re.match(r"(CH|I|F|A)\s*-\s*(.+)", reg)
         if not pm or not nel_periodo(d):
             continue
         trovate += 1
@@ -125,7 +126,7 @@ def gipfelbuch(ids):
         qm = re.search(r"\((\d{3,4})\s*m\)", titolo)
         am = re.search(r'data-tooltip="Autor: ([^"]+)"', blk)
         g = {"id": gid, "fonte": "Gipfelbuch", "titolo": titolo, "url": "https://www.gipfelbuch.ch" + m.group(1),
-             "data": d.isoformat(), "paese": {"CH": "CH", "I": "IT", "F": "FR"}[pm.group(1)],
+             "data": d.isoformat(), "paese": {"CH": "CH", "I": "IT", "F": "FR", "A": "AT"}[pm.group(1)],
              "zona": spazi(pm.group(2)), "quota": int(qm.group(1)) if qm else None,
              "autore": html.unescape(am.group(1)) if am else None}
         try:

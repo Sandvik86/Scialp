@@ -123,12 +123,12 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
 {
 const DATES=[["0","Oggi"],["1","Ultimi 2 giorni"],["2","3 giorni"],["3","4 giorni"],["6","Settimana"]];
 const RIP=[["no","No"],["si","Sì"]];
-const ZONES=[["IT","Italia"],["FR","Francia"],["CH","Svizzera"],["ALL","IT+FR+CH"]];
-const COUNTRY={IT:"Italia",FR:"Francia",CH:"Svizzera"};
+const ZONES=[["IT","Italia"],["FR","Francia"],["CH","Svizzera"],["AT","Austria"],["ALL","IT+FR+CH+AT"]];
+const COUNTRY={IT:"Italia",FR:"Francia",CH:"Svizzera",AT:"Austria"};
 const SRC=["Camptocamp","Gulliver","Gipfelbuch","Skitour"];
 const KEY="scialp-pw";
 // Versione della pagina: se sul sito ne esce una nuova, la pagina si ricarica da sola saltando la copia in memoria.
-const VER="2026-12-21b";
+const VER="2026-12-22a";
 async function checkVer(){
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=String((await r.json()).v||"");
     if(v&&v!==VER&&!sessionStorage.getItem("scialp-ver-"+v)){sessionStorage.setItem("scialp-ver-"+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
@@ -216,8 +216,8 @@ $("f").addEventListener("submit",async e=>{
   try{await refresh()}finally{btn.disabled=false;btn.textContent="Cerca"}
   const now=new Date(),st=new Date(now);st.setDate(now.getDate()-days);
   const from=ymd(st),to=ymd(now);
-  const want=zone==="ALL"?["IT","FR","CH"]:[zone];
-  const g={IT:[],FR:[],CH:[]};
+  const want=zone==="ALL"?["IT","FR","CH","AT"]:[zone];
+  const g={IT:[],FR:[],CH:[],AT:[]};
   for(const r of DATA.gite||[]){const d=String(r.data||"");if(want.includes(r.paese)&&d>=from&&d<=to&&(rip||!r.ripido))g[r.paese].push(r)}
   const n=want.reduce((s,k)=>s+g[k].length,0);
   $("sum").textContent=`${n} relazioni · ${days?`dal ${fmt(from)} al ${fmt(to)}`:`oggi ${fmt(to)}`}`;
