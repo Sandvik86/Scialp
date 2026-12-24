@@ -31,7 +31,7 @@ Formato di una gita:
   python3 scripts/aggiorna.py patch CORREZIONI.json
       Aggiorna campi (condizioni, gb_*, dislivello, quota…) di gite già presenti, per id.
 """
-import base64, json, os, sys
+import base64, json, os, re, sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -45,7 +45,7 @@ ENC = os.path.join(ROOT, "gite.enc.json")
 ITER = 250_000
 FONTI = {"Camptocamp", "Gulliver", "Gipfelbuch", "Skitour", "OverTheTop"}
 PAESI = {"IT", "FR", "CH", "AT"}
-CAMPI = ["fonte", "titolo", "url", "data", "paese", "zona", "dislivello", "quota", "condizioni", "autore"]
+CAMPI = ["fonte", "titolo", "url", "data", "paese", "zona", "reg", "dislivello", "quota", "condizioni", "autore"]
 
 
 def password():
@@ -134,6 +134,31 @@ def gb_condizioni(g):
     return " · ".join(x for x in (val, neve) if x) or None
 
 
+PV_PROVINCE = {"TO", "CN", "AO", "VB", "VC", "BI", "NO", "AL", "AT"}
+PV_PAROLE = ("piemonte", "valle d'aosta", "aoste", "piémont", "mercantour", "alpes maritimes italiennes",
+             "alpes cozie", "alpi cozie", "alpi graie", "gran paradiso", "alpi pennine", "monte rosa", "alpi marittime",
+             "alpi lepontine occidentali")
+RI_PAROLE = ("lombardia", "lombardie", "veneto", "trentino", "alto adige", "friuli", "liguria", "emilia", "toscana",
+             "lazio", "abruzzo", "marche", "umbria", "molise", "campania", "basilicata", "calabria", "sicilia",
+             "orobie", "retiche", "adamello", "dolomiti", "prealpi", "appennin", "lepontine orientali")
+
+
+def classifica_reg(g):
+    """Per le gite in Italia: 'PV' = Piemonte e Valle d'Aosta, 'RI' = resto d'Italia."""
+    if g.get("reg") in ("PV", "RI"):
+        return g["reg"]
+    zona = str(g.get("zona") or "")
+    low = zona.lower()
+    if any(k in low for k in RI_PAROLE):
+        return "RI"
+    if any(k in low for k in PV_PAROLE):
+        return "PV"
+    m = re.search(r"\(([A-Z]{2})\)|^([A-Z]{2}),", zona)
+    if m:
+        return "PV" if (m.group(1) or m.group(2)) in PV_PROVINCE else "RI"
+    return "RI"
+
+
 def clean(g):
     if not isinstance(g, dict) or not g.get("id"):
         return None
@@ -145,6 +170,8 @@ def clean(g):
         g = dict(g, condizioni=gul_condizioni(g))
     if g.get("gul_autori") and not g.get("autore"):
         g = dict(g, autore=", ".join(str(a) for a in g["gul_autori"]))
+    if g.get("paese") == "IT" and not g.get("reg"):
+        g = dict(g, reg=classifica_reg(g))
     out = {"id": str(g["id"])[:120]}
     for k in CAMPI:
         v = g.get(k)
@@ -177,6 +204,9 @@ def merge(path, stato_path=None):
         if c and c["id"] not in have:
             have[c["id"]] = c
             added[c["fonte"]] += 1
+    for g in have.values():  # classifica anche le gite già presenti
+        if g.get("paese") == "IT" and not g.get("reg"):
+            g["reg"] = classifica_reg(g)
     oggi = datetime.now(ZoneInfo("Europe/Rome")).date()
     limite = (oggi - timedelta(days=8)).isoformat()
     gite = sorted((g for g in have.values() if g["data"] >= limite), key=lambda g: (g["data"], g["id"]), reverse=True)

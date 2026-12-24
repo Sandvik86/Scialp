@@ -76,9 +76,11 @@ def camptocamp(ids):
         totale = d.get("total", 0)
         docs = d.get("documents") or []
         for doc in docs:
-            paese, zona = None, None
+            paese, zona, adm = None, None, []
             for a in doc.get("areas") or []:
                 nome = ((a.get("locales") or [{}])[0].get("title") or "")
+                if a.get("area_type") == "admin_limits":
+                    adm.append(nome.lower())
                 if a.get("area_type") == "country":
                     paese = PAESI_C2C.get(nome.lower(), paese)
                 elif a.get("area_type") == "range" and not zona:
@@ -92,6 +94,9 @@ def camptocamp(ids):
                  "condizioni": {"excellent": "eccellenti", "good": "buone", "average": "medie",
                                 "poor": "scarse", "awful": "pessime"}.get(doc.get("condition_rating")),
                  "autore": (doc.get("author") or {}).get("name")}
+            if paese == "IT" and adm:
+                pv = re.compile(r"\b(torino|cuneo|vercelli|verbano|biella|novara|alessandria|asti|aosta|valle d'aosta)\b")
+                g["reg"] = "PV" if any(pv.search(x) for x in adm) else "RI"
             out.append({k: v for k, v in g.items() if v not in (None, "")})
         offset += 100
         if not docs or offset >= totale:
