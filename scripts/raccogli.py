@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Raccoglie le gite degli ultimi 7 giorni da Camptocamp, Gipfelbuch e Skitour
+"""Raccoglie le gite degli ultimi 7 giorni da Camptocamp, Gipfelbuch, Skitour e OverTheTop
 leggendo direttamente i siti (Gulliver no: rifiuta le richieste automatiche).
 
 Uso:
@@ -17,6 +17,7 @@ import json
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -202,6 +203,83 @@ def skitour(ids):
     return out, trovate
 
 
+# ---------------------------------------------------------------- OverTheTop
+OTT_IT = {"abruzzo", "alto adige", "basilicata", "calabria", "campania", "emilia romagna", "friuli", "lazio",
+          "liguria", "lombardia", "marche", "molise", "piemonte", "sicilia", "toscana", "trentino", "umbria",
+          "valle d'aosta", "veneto"}
+OTT_ESTERI = {"austria": "AT", "francia": "FR", "svizzera": "CH"}
+OTT_URL = "https://thetop.it/index.php?page=view_ski"
+PAUSA_OTT = 1.0
+
+
+def ott_post(giorno):
+    campi = {"regione": "all", "difficolta": "all", "valutazione": "all", "mese": str(giorno.month),
+             "giorno": str(giorno.day), "anno": str(giorno.year),
+             "order": "DATE(CONCAT_WS('-', anno, mese, giorno)) DESC, inserito DESC",
+             "search": "", "into": "", "vale": "0", "modify": "", "entry_code": "", "sm": "Filtra"}
+    dati = urllib.parse.urlencode(campi).encode()
+    req = urllib.request.Request(OTT_URL, data=dati, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def overthetop(ids):
+    out, trovate = [], 0
+    for k in range(7):
+        giorno = OGGI - timedelta(days=k)
+        if k:
+            time.sleep(PAUSA_OTT)
+        s = ott_post(giorno)
+        righe = re.findall(r'<td>\s*(\d\d)/(\d\d)/(\d\d)</td>\s*<td>\s*([^<]*)</td>\s*<td>\s*'
+                           r'<a class="leggi" href="\?page=view_abs&(?:amp;)?n_abs=(\d+)[^"]*" title="([^"]*)"'
+                           r'.*?</a></td>\s*<td>\s*([^<]*)</td>\s*<td>\s*([^<]*)</td>', s, re.S)
+        for gg, mm, aa, reg, num, tit, dsl, diff in righe:
+            d = date(2000 + int(aa), int(mm), int(gg))
+            if not nel_periodo(d):
+                continue
+            regione = spazi(testo(reg))
+            low = regione.lower()
+            paese = "IT" if low in OTT_IT else OTT_ESTERI.get(low)
+            if not paese:
+                continue
+            trovate += 1
+            gid = f"ott-{num}"
+            if gid in ids:
+                continue
+            g = {"id": gid, "fonte": "OverTheTop", "titolo": spazi(testo(tit)),
+                 "url": f"https://thetop.it/index.php?page=view_abs&n_abs={num}", "data": d.isoformat(),
+                 "paese": paese, "zona": regione}
+            dm = re.sub(r"\D", "", dsl)
+            if dm:
+                g["dislivello"] = int(dm)
+            try:
+                time.sleep(PAUSA_OTT)
+                p = get(g["url"])
+                t = spazi(testo(re.sub(r"<script.*?</script>|<style.*?</style>", "", p, flags=re.S)))
+
+                def campo(nome, seguenti):
+                    m = re.search(nome + r":\s*(.*?)\s*(?:" + "|".join(seguenti) + r"):", t)
+                    return spazi(m.group(1)) if m else None
+                aut = campo("Nome", ["Email"])
+                vle = campo("Valle partenza", ["Commento gita"])
+                val = campo("Valutazione gita", ["Bibliografia", "Valle partenza"])
+                neve = campo("Tipo di neve", ["Valutazione gita"])
+                dif = campo("Difficoltà", ["Manto nevoso"])
+                if aut:
+                    g["autore"] = aut
+                if vle:
+                    g["zona"] = f"{vle} ({regione})" if vle.lower() != low else regione
+                pezzi = [val.lower() if val else None, f"neve {neve.lower()}" if neve else None,
+                         f"difficoltà {dif}" if dif else None]
+                cond = " · ".join(x for x in pezzi if x)
+                if cond:
+                    g["condizioni"] = cond[0].upper() + cond[1:]
+            except Exception as e:  # noqa: BLE001
+                print(f"OverTheTop {gid}: dettaglio non letto ({e})", file=sys.stderr)
+            out.append({k: v for k, v in g.items() if v not in (None, "")})
+    return out, trovate
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ids", required=True)
@@ -210,7 +288,7 @@ def main():
     a = ap.parse_args()
     ids = set(open(a.ids).read().split())
     tutte, stato = [], {}
-    for nome, f in (("Camptocamp", camptocamp), ("Gipfelbuch", gipfelbuch), ("Skitour", skitour)):
+    for nome, f in (("Camptocamp", camptocamp), ("Gipfelbuch", gipfelbuch), ("Skitour", skitour), ("OverTheTop", overthetop)):
         try:
             nuove, n = f(ids)
             nuove = [g for g in nuove if g["id"] not in ids]

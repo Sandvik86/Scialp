@@ -14,7 +14,7 @@ Comandi:
       Stampa gli id già presenti, uno per riga.
 
 Formato di una gita:
-  {"id": "c2c-123", "fonte": "Camptocamp"|"Gulliver"|"Gipfelbuch"|"Skitour",
+  {"id": "c2c-123", "fonte": "Camptocamp"|"Gulliver"|"Gipfelbuch"|"Skitour"|"OverTheTop",
    "titolo": str, "url": "https://...", "data": "YYYY-MM-DD", "paese": "IT"|"FR"|"CH"|"AT",
    "zona": str, "dislivello": int, "quota": int, "condizioni": str, "autore": str}
   (i campi sconosciuti si omettono)
@@ -43,7 +43,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENC = os.path.join(ROOT, "gite.enc.json")
 ITER = 250_000
-FONTI = {"Camptocamp", "Gulliver", "Gipfelbuch", "Skitour"}
+FONTI = {"Camptocamp", "Gulliver", "Gipfelbuch", "Skitour", "OverTheTop"}
 PAESI = {"IT", "FR", "CH", "AT"}
 CAMPI = ["fonte", "titolo", "url", "data", "paese", "zona", "dislivello", "quota", "condizioni", "autore"]
 

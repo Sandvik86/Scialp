@@ -82,7 +82,7 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
     <fieldset><legend>Includi sci ripido</legend><div class="opts" id="o-rip"></div></fieldset>
     <button class="big" type="submit">Cerca</button>
   </form>
-  <p class="note">Fonti: Camptocamp, Gulliver, Gipfelbuch e Skitour. Le gite vengono raccolte automaticamente più volte al giorno.</p>
+  <p class="note">Fonti: Camptocamp, Gulliver, Gipfelbuch, Skitour e OverTheTop. Le gite vengono raccolte automaticamente più volte al giorno.</p>
   <div class="row">
     <button id="infoBtn" class="ghost" type="button" aria-expanded="false" aria-controls="info">Info aggiornamenti</button>
     <button id="logout" class="ghost" type="button">Esci</button>
@@ -105,7 +105,7 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
 .trip{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;color:#fff;margin-right:6px;background:#556}
 .tag.rip{background:light-dark(#111,#e8eef4);color:light-dark(#fff,#111)}
-.s-Camptocamp{background:#e8462a}.s-Gulliver{background:#1f7a4d}.s-Gipfelbuch{background:#b3122e}.s-Skitour{background:#2b5fa8}
+.s-Camptocamp{background:#e8462a}.s-Gulliver{background:#1f7a4d}.s-Gipfelbuch{background:#b3122e}.s-Skitour{background:#2b5fa8}.s-OverTheTop{background:#7a4fa0}
 .dt{font-size:13px;color:var(--mute)}
 .trip .t{display:block;color:var(--ink);font-weight:600;font-size:17px;margin:6px 0 4px;text-decoration:none}
 .trip a.t:hover{text-decoration:underline}
@@ -125,10 +125,10 @@ const DATES=[["0","Oggi"],["1","Ultimi 2 giorni"],["2","3 giorni"],["3","4 giorn
 const RIP=[["no","No"],["si","Sì"]];
 const ZONES=[["IT","Italia"],["FR","Francia"],["CH","Svizzera"],["AT","Austria"],["ALL","IT+FR+CH+AT"]];
 const COUNTRY={IT:"Italia",FR:"Francia",CH:"Svizzera",AT:"Austria"};
-const SRC=["Camptocamp","Gulliver","Gipfelbuch","Skitour"];
+const SRC=["Camptocamp","Gulliver","Gipfelbuch","Skitour","OverTheTop"];
 const KEY="scialp-pw";
 // Versione della pagina: se sul sito ne esce una nuova, la pagina si ricarica da sola saltando la copia in memoria.
-const VER="2026-12-22a";
+const VER="2026-12-24a";
 async function checkVer(){
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=String((await r.json()).v||"");
     if(v&&v!==VER&&!sessionStorage.getItem("scialp-ver-"+v)){sessionStorage.setItem("scialp-ver-"+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
