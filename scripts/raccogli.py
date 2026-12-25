@@ -284,6 +284,49 @@ def overthetop(ids):
             out.append({k: v for k, v in g.items() if v not in (None, "")})
     return out, trovate
 
+# ---------------------------------------------------------------- Skitourenportal
+SP_AT = {"burgenland", "kärnten", "niederösterreich", "oberösterreich", "salzburg", "steiermark", "tirol",
+         "vorarlberg", "wien", "osttirol"}
+SP_IT = {"südtirol", "trentino", "südtirol/trentino"}
+PAUSA_SP = 1.0
+
+
+def skitourenportal(ids):
+    out, trovate = [], 0
+    for pagina in range(1, 8):
+        s = get("https://skitourenportal.eu/" + (f"?page={pagina}" if pagina > 1 else ""))
+        righe = re.findall(r'<tr[^>]*data-href="https://skitourenportal\.eu/beitrag/(\d+)"[^>]*>(.*?)</tr>', s, re.S)
+        if not righe:
+            break
+        piu_recente_nel_periodo = False
+        for num, riga in righe:
+            celle = [spazi(testo(c)) for c in re.findall(r"<td[^>]*>(.*?)</td>", riga, re.S)]
+            if len(celle) < 4:
+                continue
+            dm = re.match(r"(\d{2})\.(\d{2})\.(\d{4})", celle[0])
+            if not dm:
+                continue
+            d = date(int(dm.group(3)), int(dm.group(2)), int(dm.group(1)))
+            if not nel_periodo(d):
+                continue
+            piu_recente_nel_periodo = True
+            low = celle[1].lower()
+            paese = "AT" if low in SP_AT else "IT" if low in SP_IT else None
+            if not paese:
+                continue
+            trovate += 1
+            gid = f"sp-{num}"
+            if gid in ids:
+                continue
+            g = {"id": gid, "fonte": "Skitourenportal", "titolo": celle[3],
+                 "url": f"https://skitourenportal.eu/beitrag/{num}", "data": d.isoformat(),
+                 "paese": paese, "zona": celle[1], "autore": celle[2]}
+            out.append({k: v for k, v in g.items() if v not in (None, "")})
+        if not piu_recente_nel_periodo:
+            break
+        time.sleep(PAUSA_SP)
+    return out, trovate
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -293,7 +336,7 @@ def main():
     a = ap.parse_args()
     ids = set(open(a.ids).read().split())
     tutte, stato = [], {}
-    for nome, f in (("Camptocamp", camptocamp), ("Gipfelbuch", gipfelbuch), ("Skitour", skitour), ("OverTheTop", overthetop)):
+    for nome, f in (("Camptocamp", camptocamp), ("Gipfelbuch", gipfelbuch), ("Skitour", skitour), ("OverTheTop", overthetop), ("Skitourenportal", skitourenportal)):
         try:
             nuove, n = f(ids)
             nuove = [g for g in nuove if g["id"] not in ids]
