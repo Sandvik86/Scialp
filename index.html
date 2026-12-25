@@ -90,8 +90,8 @@ legend{font-weight:600;margin-bottom:10px;font-size:15px}
   <div id="info" hidden>
     <h3>Quando si aggiornano i dati</h3>
     <ul>
-      <li><b>Lunedì–venerdì:</b> 16:47 e 20:47</li>
-      <li><b>Sabato e domenica:</b> 15:47, 17:47, 19:47 e 21:47</li>
+      <li><b>Lunedì–giovedì:</b> 16:00 e 19:00</li>
+      <li><b>Venerdì, sabato e domenica:</b> 16:00, 18:00, 20:00 e 22:00</li>
     </ul>
     <p id="infoLast">Ogni aggiornamento richiede qualche minuto. Orari italiani.</p>
   </div>
@@ -128,7 +128,7 @@ const COUNTRY={PV:"Piemonte e Valle d'Aosta",RI:"Resto d'Italia",FR:"Francia",CH
 const SRC=["Camptocamp","Gulliver","Gipfelbuch","Skitour","OverTheTop"];
 const KEY="scialp-pw";
 // Versione della pagina: se sul sito ne esce una nuova, la pagina si ricarica da sola saltando la copia in memoria.
-const VER="2026-12-24b";
+const VER="2026-12-25a";
 async function checkVer(){
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=String((await r.json()).v||"");
     if(v&&v!==VER&&!sessionStorage.getItem("scialp-ver-"+v)){sessionStorage.setItem("scialp-ver-"+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
